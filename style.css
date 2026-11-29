@@ -1121,3 +1121,65 @@ body[data-lang="en"] [data-lang-block="zh"] {
 #dish-or[hidden] {
   display: none;
 }
+
+/* ---------- ⭐ 常备食材 ---------- */
+.small-button.star-on {
+  border-color: #f5c518;
+  background: #fff8db;
+  color: #8a6d00;
+}
+.food-card.usedup-card {
+  background: #f2f2f2;
+  margin: 0 -12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 12px;
+  border-bottom-color: #fff;
+  color: #888;
+}
+.usedup-card .food-name {
+  color: #888;
+}
+.usedup-tag {
+  font-size: 12px;
+  font-weight: normal;
+  color: #666;
+  background: #e0e0e0;
+  border-radius: 8px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.star-x {
+  background: none;
+  border: none;
+  font-size: 18px;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: #bbb;
+  flex-shrink: 0;
+}
+.star-x.star-on {
+  color: #e0a800;
+}
+.staple-row .shopping-item-text {
+  flex: 1;
+  min-width: 0;
+}
+.staple-status {
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+.staple-status.have {
+  color: #2e7d32;
+  background: #e8f5e9;
+}
+.staple-status.gone {
+  color: #666;
+  background: #eee;
+}
+.staple-row {
+  padding: 10px 0;
+  gap: 6px;
+}

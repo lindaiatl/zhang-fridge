@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="大冰箱" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <!-- ?v= 是版本号：每次更新时改一下，手机就会下载新文件，而不是用缓存里的旧文件 -->
-  <link rel="stylesheet" href="style.css?v=202611101620" />
+  <link rel="stylesheet" href="style.css?v=202611291848" />
 </head>
 <body>
   <header class="top-bar">
@@ -87,6 +87,12 @@
           <button type="submit" class="add-item-button" data-i18n="addBtn">➕ 添加</button>
         </form>
         <div id="shopping-list"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="staplesTitle">⭐ 常备食材</h2>
+        <p class="hint-text" data-i18n="staplesHint">家里一直要有的东西。用完后会自动加进购买清单。在冰箱卡片或购买清单上点 ☆ 就能设为常备。</p>
+        <div id="staple-list"></div>
       </div>
 
       <button id="invite-button" class="big-button orange" data-i18n="invite">✉️ 邀请新成员加入家庭</button>
@@ -185,6 +191,7 @@
       <h3>🛒 4. 买菜</h3>
       <p>「我的家庭」页的购买清单可以自己添加（写上数量，如：猪肉 1斤、牛奶 1加仑、牛肉 2磅；也可以写英文，如 milk 1 gallon、12 eggs、2 lb beef）。买到一样就<b>勾选一样</b>，它会直接放进冰箱，并按食材自动算好能放几天；勾错了点提示里的「撤销」就放回清单。</p>
       <p>不要的条目点右边的 ✕，直接删除。食谱自动加的删掉后不会再自动加回来，除非以后又排了用到它的新菜。</p>
+      <p><b>⭐ 常备食材</b>：家里一直要有的东西（如鸡蛋、牛奶、盐），在冰箱卡片上点「☆ 常备」，或在购买清单那一项旁边点 ☆，就设为常备。常备的东西吃完、用完或删掉后，冰箱里会留一张灰色的「已用完」卡片，并<b>自动加进购买清单</b>（按上次买的数量）；买回来勾选后又变回正常卡片。不想买了就在清单里点 ✕，灰色卡片上可以再点「加入购买清单」。「我的家庭」页的「⭐ 常备食材」列出所有常备的东西，点 ✕ 取消常备。同一种食材冰箱里有好几份时，要全部吃完才算用完。</p>
       <p>在「📏 常用单位」里选<b>美国</b>，食谱自动加的牛奶、果汁用加仑，肉菜用磅；选<b>中国</b>用盒和斤。</p>
 
       <h3>🧊 5. 冰箱</h3>
@@ -214,6 +221,7 @@
       <h3>🛒 4. Shopping</h3>
       <p>Add items to the shopping list on the Family tab, with an amount — e.g. “milk 1 gallon”, “12 eggs”, “2 lb ground beef”, “a dozen eggs”. Chinese works too. <b>Tick each item as you buy it</b> — it goes straight into the fridge with a storage time worked out for that food. Ticked the wrong one? Tap “Undo” in the message.</p>
       <p>Tap ✕ to delete an item. Items added by the meal plan won’t come back unless you plan a new dish that needs them.</p>
+      <p><b>⭐ Staples</b> are things you always want at home (eggs, milk, salt…). Tap “☆ Staple” on a fridge card, or ☆ next to a shopping-list item, to mark one. When a staple is eaten, used up or deleted, a grey “Used up” card stays in the fridge and it is <b>added to the shopping list automatically</b> (same amount as last time). Tick it when you buy it and it’s back to a normal card. Don’t want it this time? Tap ✕ on the list; the grey card has an “Add to list” button for later. The “⭐ Staples” card on the Family tab lists them all — tap ✕ to stop keeping one. If you have several of the same food, it only counts as used up when all of them are gone.</p>
       <p>Under “📏 Units”, choose <b>US</b> to have the meal plan use gallons for milk and pounds for meat and produce, or <b>Metric / China</b> for boxes and 斤.</p>
 
       <h3>🧊 5. The fridge</h3>
@@ -303,14 +311,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <!-- 当前版本号：和下面文件后面的 ?v= 一致；发布新版时一起改，并同步写进 version.json -->
-  <script>window.APP_VERSION = '?v=202611101620';</script>
-  <script src="firebase-config.js?v=202611101620"></script>
-  <script src="i18n.js?v=202611101620"></script>
-  <script src="foods.js?v=202611101620"></script>
-  <script src="food-names.js?v=202611101620"></script>
-  <script src="recipes.js?v=202611101620"></script>
-  <script src="store.js?v=202611101620"></script>
-  <script src="app.js?v=202611101620"></script>
+  <script>window.APP_VERSION = '?v=202611291848';</script>
+  <script src="firebase-config.js?v=202611291848"></script>
+  <script src="i18n.js?v=202611291848"></script>
+  <script src="foods.js?v=202611291848"></script>
+  <script src="food-names.js?v=202611291848"></script>
+  <script src="recipes.js?v=202611291848"></script>
+  <script src="store.js?v=202611291848"></script>
+  <script src="app.js?v=202611291848"></script>
        <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "78c541df17a44950acaffdf5ff48d37b"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

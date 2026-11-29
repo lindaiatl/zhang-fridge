@@ -31,6 +31,7 @@
   }
   function showRequester(text) {
     if (text === '食谱需要') return t('fromMenu');
+    if (text === '常备补货') return t('stapleRestock');
     const m = /^(.+)需要$/.exec(text || '');
     return m ? t('wants', { name: m[1] }) : text;
   }
@@ -197,6 +198,58 @@
     Store.set('foodList', foods);
   }
 
+  // ---------- ⭐ 常备食材 ----------
+  // 存在 settings.staples：食材名 → { name, qty, unit }（上次买的数量，用完后按这个加进购买清单）
+  // 常备按名字本身算（不按大类，否则盐和酱油会算成同一样）
+  function stapleKey(name) {
+    return String(name || '').trim().toLowerCase();
+  }
+  function getStaples() {
+    return (Store.get('settings') || {}).staples || {};
+  }
+  function isStaple(name) {
+    return !!getStaples()[stapleKey(name)];
+  }
+  function saveStaples(staples) {
+    Store.set('settings', Object.assign({}, Store.get('settings'), { staples }));
+  }
+  function setStaple(name, qty, unit, on) {
+    const staples = Object.assign({}, getStaples());
+    const key = stapleKey(name);
+    if (on) staples[key] = { name, qty: qty > 0 ? qty : 1, unit: unit || '' };
+    else delete staples[key];
+    saveStaples(staples);
+  }
+  function inFridgeByKey(key) {
+    return getFoods().some((f) => stapleKey(f.name) === key);
+  }
+  function onShoppingByKey(key) {
+    return Store.get('shoppingList').some((i) => stapleKey(parseItem(i.name).name) === key);
+  }
+  function stapleText(s) {
+    return `${s.name} ${formatQty(s.qty)}${s.unit}`;
+  }
+  function addStapleToShopping(key) {
+    const s = getStaples()[key];
+    if (!s || onShoppingByKey(key)) return false;
+    const id = `staple-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    Store.set('shoppingList', Store.get('shoppingList').concat({ id, name: stapleText(s), requester: '常备补货', bought: false }));
+    return id;
+  }
+  // 一样食材从冰箱拿掉以后调用：常备的、冰箱里同类的也没了 → 自动加进购买清单
+  function restockIfGone(name) {
+    const key = stapleKey(name);
+    if (!getStaples()[key] || inFridgeByKey(key)) return false;
+    return addStapleToShopping(key);
+  }
+  function toggleStapleFood(id) {
+    const food = getFoods().find((f) => f.id === id);
+    if (!food) return;
+    const on = !isStaple(food.name);
+    setStaple(food.name, food.initialQty || food.qty, food.unit, on);
+    showToast(t(on ? 'stapleMarked' : 'stapleUnmarked', { name: foodLabel(food.name) }), 2500);
+  }
+
   // 根据保质期算出还剩几天，以及显示的颜色
   function remainingInfo(expireDate) {
     const today = new Date(todayString() + 'T00:00:00');
@@ -217,11 +270,36 @@
     const foods = all.filter((f) => !isSeasoning(f.name));
     const seasonings = all.filter((f) => isSeasoning(f.name));
 
-    const editButtons = (food) => `
+    const starButton = (food) => {
+      const on = isStaple(food.name);
+      return `<button class="small-button ${on ? 'star-on' : ''}" data-action="staple" data-id="${escapeHtml(food.id)}">${on ? t('stapleOn') : t('stapleOff')}</button>`;
+    };
+    const editButtons = (food) => `${starButton(food)}
       <button class="small-button" data-action="qty" data-id="${escapeHtml(food.id)}">${t('editQty')}</button>
       <button class="small-button gray" data-action="delete" data-id="${escapeHtml(food.id)}">${t('deleteBtn')}</button>`;
 
-    $('food-list').innerHTML = foods.length
+    // 常备但冰箱里已经没有的：灰色"已用完"卡片，买到后自动变回正常卡片
+    const staples = getStaples();
+    const goneKeys = Object.keys(staples).filter((key) => !all.some((f) => stapleKey(f.name) === key));
+    const goneCards = goneKeys
+      .map((key) => {
+        const s = staples[key];
+        const onList = onShoppingByKey(key);
+        return `
+          <div class="food-card usedup-card">
+            <div class="food-info">
+              <div class="food-name">⭐ ${escapeHtml(foodLabel(s.name))} <span class="usedup-tag">${t('stapleGone')}</span></div>
+              <div class="food-details"><span class="added-by">${onList ? t('stapleOnList') : t('stapleNotOnList')}</span></div>
+              <div class="card-actions">
+                ${onList ? '' : `<button class="small-button" data-action="restock" data-key="${escapeHtml(key)}">${t('stapleAddToList')}</button>`}
+                <button class="small-button gray" data-action="unstaple" data-key="${escapeHtml(key)}">${t('stapleRemove')}</button>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    $('food-list').innerHTML = foods.length || goneCards
       ? foods
           .map((food) => {
             const remain = remainingInfo(food.expireDate);
@@ -248,7 +326,7 @@
             <button class="finish-button" data-action="eat" data-id="${escapeHtml(food.id)}">${t('eat')}</button>
           </div>`;
           })
-          .join('')
+          .join('') + goneCards
       : `<p class="empty-text">${t('fridgeEmpty')}</p>`;
 
     $('seasoning-card').hidden = seasonings.length === 0;
@@ -257,6 +335,7 @@
         (food) => `
           <div class="seasoning-row">
             <span class="seasoning-name">${escapeHtml(foodLabel(food.name))} <span class="food-qty">${escapeHtml(amt(food.qty, food.unit))}</span></span>
+            <button class="small-button ${isStaple(food.name) ? 'star-on' : ''}" data-action="staple" data-id="${escapeHtml(food.id)}">${isStaple(food.name) ? '⭐' : '☆'}</button>
             <button class="small-button" data-action="qty" data-id="${escapeHtml(food.id)}">✏️</button>
             <button class="small-button gray" data-action="usedup" data-id="${escapeHtml(food.id)}">${t('usedUp')}</button>
           </div>`
@@ -293,7 +372,8 @@
     if (!food) return;
     if (ask && !confirm(t('confirmDeleteFood', { name: food.name }))) return;
     saveFoods(getFoods().filter((f) => f.id !== id));
-    showToast(t('deleted', { name: food.name }));
+    const restocked = restockIfGone(food.name);
+    showToast(t('deleted', { name: food.name }) + (restocked ? '\n' + t('stapleRestocked') : ''), restocked ? 3000 : undefined);
   }
 
   // 冷藏 ⇄ 冷冻：从今天起按新的存放方式重新计算到期日
@@ -317,6 +397,17 @@
     if (action === 'qty') editQuantity(id);
     if (action === 'delete') removeFood(id, true);
     if (action === 'usedup') removeFood(id, false);
+    if (action === 'staple') toggleStapleFood(id);
+    if (action === 'restock') {
+      if (addStapleToShopping(button.dataset.key)) showToast(t('stapleAddedToList'));
+    }
+    if (action === 'unstaple') {
+      const s = getStaples()[button.dataset.key];
+      const staples = Object.assign({}, getStaples());
+      delete staples[button.dataset.key];
+      saveStaples(staples);
+      if (s) showToast(t('stapleUnmarked', { name: foodLabel(s.name) }), 2500);
+    }
   }
   $('food-list').addEventListener('click', onFridgeClick);
   $('seasoning-list').addEventListener('click', onFridgeClick);
@@ -385,14 +476,15 @@
         : foods.filter((f) => f.id !== food.id)
     );
     $('eat-modal').hidden = true;
+    const restocked = left > 0 ? false : restockIfGone(food.name);
 
     const amountText = amt(eaten, food.unit);
     const leftText = left > 0 ? t('eatLeftAfter', { qty: amt(left, food.unit) }) : t('eatAllGone');
     showToast(
-      record.known
+      (record.known
         ? t('eatToast', { amount: amountText, kcal: record.kcal, protein: record.protein, left: leftText })
-        : t('eatToastUnknown', { amount: amountText, left: leftText }),
-      2500
+        : t('eatToastUnknown', { amount: amountText, left: leftText })) + (restocked ? '\n' + t('stapleRestocked') : ''),
+      restocked ? 3500 : 2500
     );
   }
 
@@ -783,6 +875,11 @@
     };
 
     saveFoods(foods.filter((f) => f.qty > 0.001));
+    // 常备的吃光了：自动加进购买清单（撤销时再拿掉）
+    const restockedIds = foods
+      .filter((f) => f.qty <= 0.001)
+      .map((f) => restockIfGone(f.name))
+      .filter(Boolean);
     if (records.length) Store.set('eatenLog', Store.get('eatenLog').concat(records));
     markEaten(true);
     // 吃掉的菜不再需要买，冰箱里也扣掉了，购买清单重新对一遍
@@ -791,7 +888,8 @@
     const text =
       t('mealAte', { meal: mealName(meal) }) +
       (used.length ? t('mealUsed', { items: used.join(SEP()) }) : t('mealNothingUsed')) +
-      (missing.length ? t('mealMissing', { items: missing.map(foodLabel).join(SEP()) }) : '');
+      (missing.length ? t('mealMissing', { items: missing.map(foodLabel).join(SEP()) }) : '') +
+      (restockedIds.length ? '\n' + t('stapleRestocked') : '');
     showToastWithAction(text, t('undo'), () => {
       // 撤销：食材放回冰箱，删掉营养记录，这顿饭恢复成没吃
       const current = getFoods();
@@ -800,6 +898,7 @@
         if (!current.some((f) => f.id === id)) restored.push(Object.assign({}, originals[id], { qty: taken[id] }));
       });
       saveFoods(restored);
+      if (restockedIds.length) Store.set('shoppingList', Store.get('shoppingList').filter((i) => restockedIds.indexOf(i.id) === -1));
       const ids = records.map((r) => r.id);
       Store.set('eatenLog', Store.get('eatenLog').filter((r) => ids.indexOf(r.id) === -1));
       markEaten(false);
@@ -1017,6 +1116,7 @@
           .join('')
       : `<p class="empty-text">${t('noMembers')}</p>`;
 
+    renderStapleList();
     const items = Store.get('shoppingList');
     if (items.length === 0) {
       $('shopping-list').innerHTML = `<p class="empty-text">${t('shoppingEmpty')}</p>`;
@@ -1032,12 +1132,43 @@
                 ${escapeHtml(itemText(item.name))}  [${escapeHtml(showRequester(item.requester))}]
               </span>
             </label>
+            <button class="star-x ${isStaple(parseItem(item.name).name) ? 'star-on' : ''}" data-star-item="${escapeHtml(item.id)}" aria-label="${t('stapleOff')}">${isStaple(parseItem(item.name).name) ? '⭐' : '☆'}</button>
             <button class="small-button item-edit" data-edit-item="${escapeHtml(item.id)}" aria-label="${t('edit')}">✏️</button>
             <button class="record-x" data-delete-item="${escapeHtml(item.id)}" aria-label="${t('delete')}">✕</button>
           </div>`
       )
       .join('');
   }
+
+  // 我的家庭页：所有常备食材，冰箱里有没有，一键取消常备
+  function renderStapleList() {
+    const staples = getStaples();
+    const keys = Object.keys(staples);
+    $('staple-list').innerHTML = keys.length
+      ? keys
+          .map((key) => {
+            const s = staples[key];
+            const status = inFridgeByKey(key) ? t('stapleHave') : onShoppingByKey(key) ? t('stapleGoneOnList') : t('stapleGone');
+            return `
+          <div class="shopping-row staple-row">
+            <span class="shopping-item-text">⭐ ${escapeHtml(foodLabel(s.name))} <span class="food-qty">${escapeHtml(amt(s.qty, s.unit))}</span></span>
+            <span class="staple-status ${inFridgeByKey(key) ? 'have' : 'gone'}">${status}</span>
+            <button class="record-x" data-unstaple="${escapeHtml(key)}" aria-label="${t('stapleRemove')}">✕</button>
+          </div>`;
+          })
+          .join('')
+      : `<p class="empty-text">${t('stapleEmpty')}</p>`;
+  }
+
+  $('staple-list').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-unstaple]');
+    if (!button) return;
+    const staples = Object.assign({}, getStaples());
+    const s = staples[button.dataset.unstaple];
+    delete staples[button.dataset.unstaple];
+    saveStaples(staples);
+    if (s) showToast(t('stapleUnmarked', { name: foodLabel(s.name) }), 2500);
+  });
 
   function renderRegion() {
     document.querySelectorAll('.region-button').forEach((b) => b.classList.toggle('active', b.dataset.region === region()));
@@ -1112,6 +1243,17 @@
       editShoppingItem(editButton.dataset.editItem);
       return;
     }
+    const star = e.target.closest('[data-star-item]');
+    if (star) {
+      e.preventDefault();
+      const it = Store.get('shoppingList').find((i) => i.id === star.dataset.starItem);
+      if (!it) return;
+      const parsed = parseItem(it.name);
+      const on = !isStaple(parsed.name);
+      setStaple(parsed.name, parsed.qty, parsed.unit, on);
+      showToast(t(on ? 'stapleMarked' : 'stapleUnmarked', { name: foodLabel(parsed.name) }), 2500);
+      return;
+    }
     const button = e.target.closest('[data-delete-item]');
     if (!button) return;
     e.preventDefault();
@@ -1139,6 +1281,18 @@
       };
     });
     const ids = items.map((i) => i.id);
+    // 常备的：记下这次买的数量，下次用完按这个数量补
+    const staples = Object.assign({}, getStaples());
+    let staplesChanged = false;
+    newFoods.forEach((f) => {
+      const key = stapleKey(f.name);
+      const old = staples[key];
+      if (old && f.qty > 0 && (old.qty !== f.qty || old.unit !== f.unit || old.name !== f.name)) {
+        staples[key] = { name: f.name, qty: f.qty, unit: f.unit || '' };
+        staplesChanged = true;
+      }
+    });
+    if (staplesChanged) saveStaples(staples);
     saveFoods(getFoods().concat(newFoods));
     Store.set('shoppingList', Store.get('shoppingList').filter((i) => ids.indexOf(i.id) === -1));
     return newFoods;
