@@ -1183,3 +1183,21 @@ body[data-lang="en"] [data-lang-block="zh"] {
   padding: 10px 0;
   gap: 6px;
 }
+.staple-row .shopping-item-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.staple-row .staple-status {
+  white-space: normal;
+  text-align: right;
+  flex-shrink: 1;
+}
+.staple-row .shopping-item-text {
+  flex: 1 0 auto;
+  max-width: 55%;
+}
+.staple-row .staple-status {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
