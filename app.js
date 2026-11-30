@@ -213,10 +213,12 @@
   function saveStaples(staples) {
     Store.set('settings', Object.assign({}, Store.get('settings'), { staples }));
   }
-  function setStaple(name, qty, unit, on) {
+  // had：家里有过这样东西没有。在购买清单上先打 ⭐、还没买过的是 false，显示"待购买"而不是"已用完"
+  // （旧数据没有这个字段，按"有过"算）
+  function setStaple(name, qty, unit, on, had) {
     const staples = Object.assign({}, getStaples());
     const key = stapleKey(name);
-    if (on) staples[key] = { name, qty: qty > 0 ? qty : 1, unit: unit || '' };
+    if (on) staples[key] = { name, qty: qty > 0 ? qty : 1, unit: unit || '', had: had !== false || inFridgeByKey(key) };
     else delete staples[key];
     saveStaples(staples);
   }
@@ -225,6 +227,9 @@
   }
   function onShoppingByKey(key) {
     return Store.get('shoppingList').some((i) => stapleKey(parseItem(i.name).name) === key);
+  }
+  function neverHad(s) {
+    return s.had === false;
   }
   function stapleText(s) {
     return `${s.name} ${formatQty(s.qty)}${s.unit}`;
@@ -288,7 +293,7 @@
         return `
           <div class="food-card usedup-card">
             <div class="food-info">
-              <div class="food-name">⭐ ${escapeHtml(foodLabel(s.name))} <span class="usedup-tag">${t('stapleGone')}</span></div>
+              <div class="food-name">⭐ ${escapeHtml(foodLabel(s.name))} <span class="usedup-tag">${neverHad(s) ? t('stapleToBuy') : t('stapleGone')}</span></div>
               <div class="food-details"><span class="added-by">${onList ? t('stapleOnList') : t('stapleNotOnList')}</span></div>
               <div class="card-actions">
                 ${onList ? '' : `<button class="small-button" data-action="restock" data-key="${escapeHtml(key)}">${t('stapleAddToList')}</button>`}
@@ -1148,7 +1153,13 @@
       ? keys
           .map((key) => {
             const s = staples[key];
-            const status = inFridgeByKey(key) ? t('stapleHave') : onShoppingByKey(key) ? t('stapleGoneOnList') : t('stapleGone');
+            const status = inFridgeByKey(key)
+              ? t('stapleHave')
+              : neverHad(s)
+              ? t('stapleToBuy')
+              : onShoppingByKey(key)
+              ? t('stapleGoneOnList')
+              : t('stapleGone');
             return `
           <div class="shopping-row staple-row">
             <span class="shopping-item-text">⭐ ${escapeHtml(foodLabel(s.name))} <span class="food-qty">${escapeHtml(amt(s.qty, s.unit))}</span></span>
@@ -1250,7 +1261,7 @@
       if (!it) return;
       const parsed = parseItem(it.name);
       const on = !isStaple(parsed.name);
-      setStaple(parsed.name, parsed.qty, parsed.unit, on);
+      setStaple(parsed.name, parsed.qty, parsed.unit, on, false);
       showToast(t(on ? 'stapleMarked' : 'stapleUnmarked', { name: foodLabel(parsed.name) }), 2500);
       return;
     }
@@ -1287,8 +1298,8 @@
     newFoods.forEach((f) => {
       const key = stapleKey(f.name);
       const old = staples[key];
-      if (old && f.qty > 0 && (old.qty !== f.qty || old.unit !== f.unit || old.name !== f.name)) {
-        staples[key] = { name: f.name, qty: f.qty, unit: f.unit || '' };
+      if (old && f.qty > 0 && (old.qty !== f.qty || old.unit !== f.unit || old.name !== f.name || neverHad(old))) {
+        staples[key] = { name: f.name, qty: f.qty, unit: f.unit || '', had: true };
         staplesChanged = true;
       }
     });

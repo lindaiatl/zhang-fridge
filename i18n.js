@@ -159,6 +159,7 @@
     stapleMarked: { zh: '⭐ {name}设为常备了，用完会自动加进购买清单', en: '⭐ {name} is now a staple — it’ll go on the shopping list when it runs out' },
     stapleUnmarked: { zh: '{name}不再是常备了', en: '{name} is no longer a staple' },
     stapleGone: { zh: '已用完', en: 'Used up' },
+    stapleToBuy: { zh: '待购买', en: 'To buy' },
     stapleGoneOnList: { zh: '已用完，已加入购买清单', en: 'Used up, added to shopping list' },
     stapleHave: { zh: '冰箱里有', en: 'In the fridge' },
     stapleOnList: { zh: '🛒 已加入购买清单', en: '🛒 Added to shopping list' },
